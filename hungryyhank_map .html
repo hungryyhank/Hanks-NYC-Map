@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hank's NYC</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=DM+Mono:wght@400;500&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+/* ── BRAND PALETTE ──────────────────────────────────
+   Burgundy    #4d252a   primary
+   Slate blue  #829795   secondary
+   Cream       #f7f3ee   popup bg
+   Warm white  #fdfaf6   header bg
+   Dark map    #1a1208   map bg (unchanged)
+────────────────────────────────────────────────── */
+html,body{margin:0;padding:0;height:100%;font-family:'Cormorant Garamond',serif;background:#1a1208;color:#2a1a1c;overflow:hidden}
+
+/* HEADER */
+.hdr{background:#fdfaf6;padding:10px 20px;display:flex;align-items:center;gap:16px;height:54px;border-bottom:2px solid #4d252a;position:relative;z-index:1000}
+.hdr-t{font-family:'Playfair Display',serif;font-size:22px;font-weight:900;font-style:italic;white-space:nowrap;flex-shrink:0;color:#4d252a;letter-spacing:-0.5px}
+.hdr-t em{font-style:normal;color:#829795}
+.hdr-s{font-family:'DM Mono',monospace;font-size:8px;letter-spacing:3px;text-transform:uppercase;color:#829795;white-space:nowrap;flex-shrink:0}
+
+/* FILTERS */
+.fltrs{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}
+.fltrs::-webkit-scrollbar{display:none}
+.fp{background:transparent;border:1px solid #4d252a33;color:#4d252a99;padding:4px 12px;border-radius:20px;font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;white-space:nowrap;transition:all .15s}
+.fp:hover{background:#4d252a12;border-color:#4d252a66;color:#4d252a}
+.fp.active{background:#4d252a;border-color:#4d252a;color:#fdfaf6}
+
+/* MAP */
+#map{position:absolute;top:54px;left:0;right:0;bottom:0}
+.ep{font-size:26px;line-height:1;cursor:pointer;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.8));transition:transform .12s,opacity .2s;display:block}
+.ep:hover{transform:scale(1.35)}
+.ep.dim{opacity:.1;pointer-events:none}
+
+/* POPUP WRAPPER */
+.leaflet-popup-content-wrapper{background:#f7f3ee;border:1px solid #4d252a22;border-radius:12px;box-shadow:0 8px 40px rgba(77,37,42,0.18);padding:0;overflow:hidden}
+.leaflet-popup-tip{background:#f7f3ee}
+.leaflet-popup-content{margin:0!important;width:290px!important}
+
+/* PHOTO STRIP */
+.pu-photos{display:flex;gap:2px;background:#e8e0d8;height:120px;overflow:hidden}
+.pu-photo{flex:1;min-width:0;height:120px;object-fit:cover;cursor:pointer;transition:flex .2s}
+.pu-photo:hover{flex:2}
+.pu-no-photo{width:100%;display:flex;align-items:center;justify-content:center;font-size:40px;background:#f0ebe4}
+
+/* POPUP BODY */
+.pu{padding:13px 15px 11px}
+.pu-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:2px}
+.pu-name{font-family:'Playfair Display',serif;font-size:15px;font-weight:700;color:#2a1a1c;line-height:1.2}
+.pu-star{background:#4d252a;color:#fdfaf6;font-family:'DM Mono',monospace;font-size:7px;letter-spacing:1.5px;padding:2px 8px;border-radius:8px;white-space:nowrap;flex-shrink:0;margin-top:3px}
+.pu-hood{font-family:'DM Mono',monospace;font-size:8px;letter-spacing:2.5px;text-transform:uppercase;color:#829795;margin-bottom:7px}
+
+/* 101 TAGS */
+.pu-101{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:9px}
+.pu-tag{font-family:'DM Mono',monospace;font-size:8px;letter-spacing:0.5px;padding:2px 8px;border-radius:10px;background:rgba(130,151,149,0.1);color:#4d252a;border:1px solid rgba(130,151,149,0.35);white-space:nowrap}
+
+/* QUOTE */
+.pu-quote{font-family:'Playfair Display',serif;font-style:italic;font-size:12px;color:#4d252a;line-height:1.55;margin-bottom:9px;padding-left:10px;border-left:2px solid #4d252a55}
+
+/* ORDER */
+.pu-order{background:#4d252a0a;border-left:2px solid #4d252a;padding:6px 9px;border-radius:0 5px 5px 0;margin-bottom:8px}
+.pu-order-lbl{font-family:'DM Mono',monospace;font-size:7px;letter-spacing:2.5px;text-transform:uppercase;color:#829795;margin-bottom:3px}
+.pu-order-txt{font-size:12px;color:#2a1a1caa;line-height:1.5;font-family:'Cormorant Garamond',serif}
+.pu-warn{font-size:10px;color:#829795;font-style:italic;margin-bottom:7px;font-family:'Cormorant Garamond',serif}
+
+/* LINKS */
+.pu-links{display:flex;gap:12px;border-top:1px solid #4d252a18;padding-top:8px}
+.pu-link{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1px;color:#829795;text-decoration:none;transition:color .15s}
+.pu-link:hover{color:#4d252a}
+.pu-link.res{color:#4d252a99;font-weight:500}
+.pu-link.res:hover{color:#4d252a}
+
+/* MAP CONTROLS */
+.leaflet-control-zoom{border:none!important;box-shadow:none!important}
+.leaflet-control-zoom a{background:#fdfaf6!important;border:1px solid #4d252a33!important;color:#4d252a!important}
+.leaflet-control-attribution{background:rgba(26,18,8,0.7)!important;color:rgba(255,255,255,0.2)!important;font-size:9px!important}
+.leaflet-control-attribution a{color:rgba(255,255,255,0.25)!important}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <div class="hdr-t">Hank's <em>NYC</em></div>
+  <div class="hdr-s">@hungryyhank</div>
+  <div class="fltrs">
+    <button class="fp active" data-cat="all">All</button>
+    <button class="fp" data-cat="bagel">🥯 Bagels</button>
+    <button class="fp" data-cat="sushi">🍣 Sushi</button>
+    <button class="fp" data-cat="italian">🍝 Italian</button>
+    <button class="fp" data-cat="brunch">🍳 Brunch</button>
+    <button class="fp" data-cat="mexican">🌮 Mexican</button>
+    <button class="fp" data-cat="indian">🍛 Indian</button>
+    <button class="fp" data-cat="dessert">🍦 Dessert</button>
+    <button class="fp" data-cat="vibes">🎉 Vibes</button>
+    <button class="fp" data-cat="nightlife">🎶 Nightlife</button>
+    <button class="fp" data-cat="finedining">⭐ Fine Dining</button>
+    <button class="fp" data-cat="pizza">🍕 Pizza</button>
+    <button class="fp" data-cat="thai">🍜 Thai</button>
+  </div>
+</div>
+<div id="map"></div>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var PHOTOS={
+"chinese_tuxedo":["photos/chinese_tuxedo/1.jpg","photos/chinese_tuxedo/2.jpg","photos/chinese_tuxedo/3.jpg","photos/chinese_tuxedo/4.jpg"],
+"semma":["photos/semma/1.jpg","photos/semma/2.jpg","photos/semma/3.jpg","photos/semma/4.jpg"],
+"7th_street_burger":["photos/7th_street_burger/1.jpg","photos/7th_street_burger/2.jpg","photos/7th_street_burger/3.jpg"],
+"yellow_rose":["photos/yellow_rose/1.jpg","photos/yellow_rose/2.jpg","photos/yellow_rose/3.jpg"],
+"emporio":["photos/emporio/1.jpg","photos/emporio/2.jpg","photos/emporio/3.jpg","photos/emporio/4.jpg"],
+"cb_cafe":["photos/cb_cafe/1.jpg","photos/cb_cafe/2.jpg"],
+"milk_bar":["photos/milk_bar/1.jpg"],
+"miss_lilys":["photos/miss_lilys/1.jpg","photos/miss_lilys/2.jpg","photos/miss_lilys/3.jpg","photos/miss_lilys/4.jpg"],
+"serafina":["photos/serafina/1.jpg","photos/serafina/2.jpg"],
+"mud_mudspot":["photos/mud_mudspot/1.jpg","photos/mud_mudspot/2.jpg","photos/mud_mudspot/3.jpg","photos/mud_mudspot/4.jpg"],
+"nami_nori":["photos/nami_nori/1.jpg","photos/nami_nori/2.jpg","photos/nami_nori/3.jpg","photos/nami_nori/4.jpg"],
+"via_carota":["photos/via_carota/1.jpg","photos/via_carota/2.jpg","photos/via_carota/3.jpg","photos/via_carota/4.jpg"],
+"red_gate_bakery":["photos/red_gate_bakery/1.jpg","photos/red_gate_bakery/2.jpg"],
+"ella_funt":["photos/ella_funt/1.jpg","photos/ella_funt/2.jpg","photos/ella_funt/3.jpg","photos/ella_funt/4.jpg"],
+"cafe_mogador":["photos/cafe_mogador/1.jpg","photos/cafe_mogador/2.jpg","photos/cafe_mogador/3.jpg","photos/cafe_mogador/4.jpg"],
+"hearth":["photos/hearth/1.jpg","photos/hearth/2.jpg","photos/hearth/3.jpg","photos/hearth/4.jpg"],
+"torrisi":["photos/torrisi/1.jpg","photos/torrisi/2.jpg","photos/torrisi/3.jpg","photos/torrisi/4.jpg"],
+"san_marzano":["photos/san_marzano/1.jpg","photos/san_marzano/2.jpg","photos/san_marzano/3.jpg"],
+"rosella_sushi":["photos/rosella_sushi/1.jpg","photos/rosella_sushi/2.jpg","photos/rosella_sushi/3.jpg","photos/rosella_sushi/4.jpg"],
+"vics":["photos/vics/1.jpg","photos/vics/2.jpg","photos/vics/3.jpg","photos/vics/4.jpg"],
+"sushi_35_west":["photos/sushi_35_west/1.jpg","photos/sushi_35_west/2.jpg"],
+"lartusi":["photos/lartusi/1.jpg","photos/lartusi/2.jpg","photos/lartusi/3.jpg","photos/lartusi/4.jpg"],
+"little_ways":["photos/little_ways/1.jpg","photos/little_ways/2.jpg","photos/little_ways/3.jpg","photos/little_ways/4.jpg"],
+"jacks_wife_freda":["photos/jacks_wife_freda/1.jpg","photos/jacks_wife_freda/2.jpg","photos/jacks_wife_freda/3.jpg"],
+"pineapple_club":["photos/pineapple_club/1.jpg","photos/pineapple_club/2.jpg","photos/pineapple_club/3.jpg","photos/pineapple_club/4.jpg"],
+"yuca_bar":["photos/yuca_bar/1.jpg","photos/yuca_bar/2.jpg","photos/yuca_bar/3.jpg","photos/yuca_bar/4.jpg"],
+"la_esquina":["photos/la_esquina/1.jpg","photos/la_esquina/2.jpg","photos/la_esquina/3.jpg","photos/la_esquina/4.jpg"],
+"banter_nyc":["photos/banter_nyc/1.jpg","photos/banter_nyc/2.jpg","photos/banter_nyc/3.jpg","photos/banter_nyc/4.jpg"],
+"momofuku_noodle_bar":["photos/momofuku_noodle_bar/1.jpg","photos/momofuku_noodle_bar/2.jpg","photos/momofuku_noodle_bar/3.jpg","photos/momofuku_noodle_bar/4.jpg"],
+"le_bernardin":["photos/le_bernardin/1.jpg","photos/le_bernardin/2.jpg","photos/le_bernardin/3.jpg","photos/le_bernardin/4.jpg"],
+"clinton_street_baking":["photos/clinton_street_baking/1.jpg","photos/clinton_street_baking/2.jpg","photos/clinton_street_baking/3.jpg","photos/clinton_street_baking/4.jpg"],
+"indochine":["photos/indochine/1.jpg","photos/indochine/2.jpg","photos/indochine/3.jpg","photos/indochine/4.jpg"],
+"katana_kitten":["photos/katana_kitten/1.jpg","photos/katana_kitten/2.jpg","photos/katana_kitten/3.jpg","photos/katana_kitten/4.jpg"],
+"soothr":["photos/soothr/1.jpg","photos/soothr/2.jpg","photos/soothr/3.jpg"],
+"dante_wv":["photos/dante_wv/1.jpg","photos/dante_wv/2.jpg","photos/dante_wv/3.jpg"],
+"isabelles_osteria":["photos/isabelles_osteria/1.jpg","photos/isabelles_osteria/2.jpg","photos/isabelles_osteria/3.jpg"],
+"laughing_man":["photos/laughing_man/1.jpg","photos/laughing_man/2.jpg","photos/laughing_man/3.jpg"],
+"wilfie_nell":["photos/wilfie_nell/1.jpg","photos/wilfie_nell/2.jpg"],
+"automatic_slims":["photos/automatic_slims/1.jpg","photos/automatic_slims/2.jpg"],
+};
+
+var SPOTS=[
+  {name:"Tompkins Square Bagels",slug:"tompkins_square_bagels",emoji:"🥯",cat:"bagel",top:true,hood:"East Village",lat:40.7268,lng:-73.9804,tags:["Bagels","$","Casual","Morning ritual"],quote:"The best bagel in New York.",order:"Everything bagel · scrambled egg · sausage · cheddar · sun-dried tomato cream cheese",ig:"https://www.instagram.com/p/Cv84y_wsGaA/"},
+  {name:"Red Gate Bakery",slug:"red_gate_bakery",emoji:"🥐",cat:"bagel",top:true,hood:"East Village",lat:40.7237,lng:-73.9873,tags:["Bakery","$","Cult spot","Weekend only"],quote:"Single best thing I have ever eaten. Not an exaggeration.",order:"The weekend cinnamon roll — Ferrero Roll when available",warn:"Fri & Sat only. Sells out early.",ig:"https://www.instagram.com/p/CvSfz6BOluE/"},
+  {name:"Essa Bagel",slug:"essa_bagel",emoji:"🥯",cat:"bagel",hood:"DUMBO",lat:40.7032,lng:-73.9899,tags:["Bagels","$","Casual","DUMBO park vibes"],quote:"Not the best, but fun. Grab it and eat in DUMBO park.",order:"Everything bagel + strawberry cream cheese",ig:"https://www.instagram.com/p/CvcXAI0ObJt/"},
+  {name:"Kotobuki",slug:"kotobuki",emoji:"🍣",cat:"sushi",top:true,hood:"East Village",lat:40.7267,lng:-73.9908,tags:["Sushi","$$$","Intimate","Walk-in only"],quote:"Best sushi I have ever frequented. Still think about it.",order:"The Carnival roll — tuna, jalapeño, scallion, tempura, salmon, pickled onion",ig:"https://www.instagram.com/p/CwDR7RhuL0z/"},
+  {name:"Rosella Sushi",slug:"rosella_sushi",emoji:"🍱",cat:"sushi",top:true,hood:"East Village",lat:40.7272,lng:-73.9815,tags:["Sushi","$$$","Cool/creative","Date night"],quote:"Sushi can't get better than this.",order:"Spicy avocado roll · fatty bluefin tuna · salmon ceviche",resy:"https://resy.com/cities/nyc/rosella",ig:"https://www.instagram.com/p/Cu7OofHru6F/"},
+  {name:"Sushi 35 West",slug:"sushi_35_west",emoji:"🎣",cat:"sushi",hood:"Midtown West",lat:40.7541,lng:-73.9879,tags:["Sushi","$$$","Hidden/secret","Michelin energy"],quote:"Through a smokeshop, up secret stairs. Three tables. A Michelin chef.",order:"Yellowtail jalapeño roll · toro · the lunch special",ig:"https://www.instagram.com/p/CvZpa2xusnh/"},
+  {name:"Nami Nori",slug:"nami_nori",emoji:"🌮",cat:"sushi",hood:"West Village",lat:40.7335,lng:-74.0031,tags:["Sushi tacos","$$","Fun/casual","Groups"],quote:"Sushi tacos. Creative and delicious despite rushed service.",order:"Coconut shrimp · spicy tuna · cucumber black sesame",resy:"https://resy.com/cities/nyc/nami-nori",ig:"https://www.instagram.com/p/CvcR-FTOimg/"},
+  {name:"Nobu Downtown",slug:"nobu_downtown",emoji:"🥢",cat:"sushi",hood:"Tribeca",lat:40.7188,lng:-74.0095,tags:["Japanese","$$$$","Sleek/upscale","Special occasion"],quote:"Unrivaled plating. Do NOT let them portion for the group.",order:"Salmon nigiri · crispy rice + spicy tuna · miso soup",resy:"https://www.opentable.com/r/nobu-downtown-new-york",ig:"https://www.instagram.com/p/CtbuEQxu--i/"},
+  {name:"Hearth",slug:"hearth",emoji:"🍝",cat:"italian",top:true,hood:"East Village",lat:40.7268,lng:-73.9814,tags:["Italian","$$$","Warm/cozy","Date night"],quote:"My favorite meal of the summer. Stopped me in my tracks.",order:"Garlic sourdough · burrata with peaches · gemelli with zucchini + parm",resy:"https://resy.com/cities/nyc/hearth",ig:"https://www.instagram.com/p/Cuz9wgdOrik/"},
+  {name:"Via Carota",slug:"via_carota",emoji:"🐙",cat:"italian",top:true,hood:"West Village",lat:40.7327,lng:-74.0046,tags:["Italian","$$$","Rustic chic","Walk-in only"],quote:"Best octopus of my life. Best pasta. I left speechless.",order:"The octopus · any pasta · Aperol spritz",ig:"https://www.instagram.com/p/CvXPrYzuphs/"},
+  {name:"L'Artusi",slug:"lartusi",emoji:"🍷",cat:"italian",top:true,hood:"West Village",lat:40.7345,lng:-74.003,tags:["Italian","$$$","Lively/upscale","Date night"],quote:"Upstairs feels like a different universe. Hard to get a res.",order:"Cacio e pepe · Wisconsin goat cheese with butter crackers + jam",resy:"https://resy.com/cities/nyc/l-artusi",ig:"https://www.instagram.com/p/CtuOh76Oa8e/"},
+  {name:"All'Antico Vinaio",slug:"allantico_vinaio",emoji:"🥖",cat:"italian",top:true,hood:"SoHo",lat:40.7237,lng:-74.0004,tags:["Sandwiches","$","Casual/quick","Lunch run"],quote:"Best sandwich of my life. Felt like I was in a movie.",order:"Any focaccia sandwich — pancetta, arugula, pistachio paste, truffle honey",ig:"https://www.instagram.com/p/Cu5AitkuqZN/"},
+  {name:"Torrisi",slug:"torrisi",emoji:"🍋",cat:"italian",hood:"Nolita",lat:40.7213,lng:-73.9985,tags:["Italian","$$$$","Sexy/moody","Special dinner"],quote:"Sexy and fun. Don't miss the mushrooms or the Italian ice at the end.",order:"Tuna carpaccio · grilled oyster mushrooms · complimentary Italian ice",resy:"https://resy.com/cities/nyc/torrisi",ig:"https://www.instagram.com/p/Cu107lZOvmB/"},
+  {name:"San Marzano",slug:"san_marzano",emoji:"🍅",cat:"italian",hood:"East Village",lat:40.7282,lng:-73.9897,tags:["Italian","$$","Lively/loud","Group dinner"],quote:"Most stressful and somehow most fun meal of my life.",order:"Rigatoni with kale + spicy sausage · burrata · sourdough",resy:"https://www.opentable.com/r/san-marzano-pasta-new-york",ig:"https://www.instagram.com/p/CvLH6tJuAvy/"},
+  {name:"Vic's",slug:"vics",emoji:"🧀",cat:"italian",hood:"NoHo",lat:40.7254,lng:-73.9965,tags:["Italian","$$$","Airy/cool","Casual dinner"],quote:"Overpriced but satisfying. Best dish: garlic tomato focaccia.",order:"Garlic + tomato focaccia · spicy squash pizza",resy:"https://resy.com/cities/nyc/vics",ig:"https://www.instagram.com/p/Cvrzu7IuRV8/"},
+  {name:"Emporio",slug:"emporio",emoji:"🍝",cat:"italian",hood:"SoHo",lat:40.722,lng:-74.0005,tags:["Italian","$$$","Romantic","Date night"],quote:"Gorgeous sunset through windowed ceiling. Great pasta.",order:"Any pasta · the pink pride month cocktail",resy:"https://resy.com/cities/nyc/emporio",ig:"https://www.instagram.com/p/CwJX0oJMxlC/"},
+  {name:"Isabelle's Osteria",slug:"isabelles_osteria",emoji:"🤌",cat:"italian",hood:"Gramercy",lat:40.7401,lng:-73.9878,tags:["Italian","$$$","Festive/lively","Last-minute groups"],quote:"Scored an 8-person last-minute res. Cocktails are the real star. Lychee martini was stunning.",order:"Lychee martini (get it stamped!) · cucumber margarita",resy:"https://resy.com/cities/nyc/isabelles-osteria",ig:"https://www.instagram.com/isabellesnyc/"},
+  {name:"Supper",slug:"supper",emoji:"🍝",cat:"italian",hood:"East Village",lat:40.7234,lng:-73.9831,tags:["Italian","$$$","Intimate/cozy","Birthdays — CASH ONLY"],quote:"Cash only. Very intimate. Birthday group vibes. Great before going out.",order:"Spaghetti al limone · tagliatelle bolognese · bring cash",warn:"CASH ONLY. ATM on site.",resy:"https://www.opentable.com/r/supper-restaurant-new-york",ig:"https://www.opentable.com/r/supper-restaurant-new-york"},
+  {name:"Serafina",slug:"serafina",emoji:"🇮🇹",cat:"italian",hood:"Upper East Side",lat:40.7687,lng:-73.9639,tags:["Italian","$$$","Classic/buzzy","Post-Guggenheim"],quote:"Classic established Italian. Great post-Guggenheim meal.",order:"Serafina chicken salad · the champagne cocktail",resy:"https://www.opentable.com/r/serafina-upper-east-new-york",ig:"https://www.instagram.com/p/CvkMPdtuZ6w/"},
+  {name:"Clinton Street Baking Co.",slug:"clinton_street_baking",emoji:"🥞",cat:"brunch",top:true,hood:"Lower East Side",lat:40.7197,lng:-73.9877,tags:["Brunch","$$","Cozy/classic","Weekend brunch"],quote:"Eaten in complete silence because it was so good.",order:"Blueberry pancakes · fluffy eggs · anything with house-baked bread",resy:"https://www.opentable.com/r/clinton-street-baking-company-new-york",ig:"https://www.instagram.com/p/Ct4YsDGumAx/"},
+  {name:"Mud (Mudspot)",slug:"mud_mudspot",emoji:"☕",cat:"brunch",top:true,hood:"East Village",lat:40.7244,lng:-73.9838,tags:["Cafe/Brunch","$","Chill/hidden","Morning or weekend"],quote:"Best chai in the city. Hidden garden patio. Also best brunch.",order:"Build-your-own omelet · huevos rancheros · dirty chai · mimosa",ig:"https://www.instagram.com/p/CvaUjrYuUCj/"},
+  {name:"C&B Cafe",slug:"cb_cafe",emoji:"🥚",cat:"brunch",hood:"East Village",lat:40.7265,lng:-73.983,tags:["Cafe","$","Casual","Quick breakfast stop"],quote:"Holy trinity. Chorizo egg + cheese on a potato roll.",order:"Chorizo egg + cheese on potato roll · nutella donut · dirty chai",ig:"https://www.instagram.com/p/Cv2_wWkOZPS/"},
+  {name:"Banter NYC",slug:"banter_nyc",emoji:"🍳",cat:"brunch",hood:"East Village",lat:40.7285,lng:-73.9862,tags:["Brunch","$$","Trendy/casual","Weekend brunch"],quote:"The tomato jam is life-changing. How did I not know about this condiment.",order:"Golden folded eggs · veggie wrap · tomato jam · sweet potato fries",resy:"https://resy.com/cities/nyc/banter",ig:"https://www.instagram.com/p/CtrZLjRO-qQ/"},
+  {name:"Jack's Wife Freda",slug:"jacks_wife_freda",emoji:"🌿",cat:"brunch",hood:"SoHo",lat:40.7226,lng:-74.0025,tags:["Brunch","$$","NYC institution","All-day dining"],quote:"Freda earns the hype. A true NYC institution.",order:"Garlic cauliflower · salmon · summer cocktails",resy:"https://resy.com/cities/nyc/jacks-wife-freda-soho",ig:"https://www.instagram.com/p/CtEzwV4ubBh/"},
+  {name:"Laughing Man Cafe",slug:"laughing_man",emoji:"☕",cat:"brunch",top:true,hood:"Tribeca",lat:40.7173,lng:-74.0104,tags:["Cafe","$","Charming/airy","Morning coffee + breakfast"],quote:"Hugh Jackman's coffee spot. Insane breakfast brioche. Line moves fast. Maybe you'll get a Hugh sighting.",order:"Breakfast brioche sandwich · rose jasmine matcha latte · flat white",ig:"https://www.instagram.com/laughingmancoffee/"},
+  {name:"Momofuku Noodle Bar",slug:"momofuku_noodle_bar",emoji:"🍜",cat:"brunch",hood:"East Village",lat:40.7268,lng:-73.9869,tags:["Ramen","$$","Trendy/casual","Ramen + soft serve"],quote:"First ramen — magical. Real star is the miso vanilla soft serve.",order:"Ramen · miso vanilla soft serve · charred kale salad",resy:"https://resy.com/cities/nyc/momofuku-noodle-bar",ig:"https://www.instagram.com/p/Cse7WxXOznN/"},
+  {name:"La Esquina",slug:"la_esquina",emoji:"🌮",cat:"mexican",top:true,hood:"Nolita",lat:40.7206,lng:-73.9985,tags:["Mexican","$$$","Hidden/sexy","Dinner or late night"],quote:"Looks like a bodega. Through the kitchen, down the stairs — glory.",order:"Rotisserie chicken · green beans (seriously) · tacos · salsas",resy:"https://resy.com/cities/nyc/la-esquina-downtown",ig:"https://www.instagram.com/p/CuaJ05DOpBA/"},
+  {name:"Tacombi",slug:"tacombi",emoji:"🫙",cat:"mexican",hood:"West Village",lat:40.7338,lng:-74.0019,tags:["Mexican","$$","Casual/fun","Tacos + outdoor seating"],quote:"Birria was exactly what we needed. Cute covered outdoor seating.",order:"Birria tacos · seasoned chips with lime — skip the hibiscus marg",resy:"https://www.opentable.com/r/tacombi-west-village-new-york",ig:"https://www.instagram.com/p/CvWFTmtOLPz/"},
+  {name:"Yellow Rose",slug:"yellow_rose",emoji:"🌵",cat:"mexican",hood:"East Village",lat:40.7259,lng:-73.9832,tags:["Tex-Mex","$$","Casual/loud","Margs + queso"],quote:"Nailed tex-mex, which is shocking because most restaurants fail miserably.",order:"Queso fundido with chorizo · salsa verde · margs with house tajin",ig:"https://www.instagram.com/p/CvunZtjuh8P/"},
+  {name:"Cafe Mogador",slug:"cafe_mogador",emoji:"🫓",cat:"mexican",hood:"East Village",lat:40.7262,lng:-73.9821,tags:["Mediterranean","$$","Relaxed/sunny","Casual lunch or dinner"],quote:"Hidden gem Mediterranean. Only $43 for multiple dishes + free naan refills.",order:"Hummus + falafel combo · juicy chicken · watermelon salad",resy:"https://resy.com/cities/nyc/cafe-mogador-east-village",ig:"https://www.instagram.com/p/Cv5o3iJu5Eh/"},
+  {name:"Semma",slug:"semma",emoji:"🍛",cat:"indian",top:true,hood:"West Village",lat:40.7335,lng:-74.0008,tags:["South Indian","$$$","Bold/exciting","Special dinner"],quote:"Best Indian food of my life. Nashville will never be NYC.",order:"Gunpowder dosa · sea bass in banana leaf · tiger prawns in green curry",warn:"Extremely spicy.",resy:"https://resy.com/cities/nyc/semma",ig:"https://www.instagram.com/p/Cv4nSi8OOCR/"},
+  {name:"Van Leeuwen",slug:"van_leeuwen",emoji:"🍦",cat:"dessert",top:true,hood:"East Village",lat:40.7255,lng:-73.9849,tags:["Ice cream","$","Casual","Post-dinner treat"],quote:"Best ice cream of the summer. One look and we walked straight in.",order:"Brown sugar cookie dough in a waffle cone",ig:"https://www.instagram.com/p/CwBJTRVuIe7/"},
+  {name:"Milk Bar",slug:"milk_bar",emoji:"🍪",cat:"dessert",hood:"East Village",lat:40.726,lng:-73.9855,tags:["Dessert","$","Creative/fun","Sweet tooth fix"],quote:"Most creative of the NYC dessert spots.",order:"Cereal milk soft serve with corn flake crumble",ig:"https://www.instagram.com/p/CwBJTRVuIe7/"},
+  {name:"Gelateria Gentile",slug:"gelateria_gentile",emoji:"🍨",cat:"dessert",hood:"East Village",lat:40.7248,lng:-73.9865,tags:["Gelato","$","Authentic Italian","Post-dinner walk"],quote:"Real authentic gelato. God tier. Chocolate hazelnut.",order:"Chocolate hazelnut · waffle cone obviously",ig:"https://www.instagram.com/p/CwBJTRVuIe7/"},
+  {name:"Prince Street Pizza",slug:"prince_street_pizza",emoji:"🍕",cat:"pizza",hood:"NoLita",lat:40.7226,lng:-73.996,tags:["Pizza","$","Casual/quick","Slice on the go"],quote:"Still overrated — but the best of the famous NYC slice spots I tried.",order:"Pepperoni square slice + hot honey",ig:"https://www.instagram.com/p/Cu-uhIkuKVR/"},
+  {name:"L'Industrie",slug:"lindustrie",emoji:"🍕",cat:"pizza",hood:"Williamsburg",lat:40.7123,lng:-73.9601,tags:["Pizza","$","Casual","Skip it honestly"],quote:"Insanely overrated. I said it. 45 min wait for a standard slice.",order:"Skip it. Go to Domino Park instead.",ig:"https://www.instagram.com/p/Cupu4iUORoK/"},
+  {name:"Chinese Tuxedo",slug:"chinese_tuxedo",emoji:"🥟",cat:"vibes",top:true,hood:"Chinatown",lat:40.715,lng:-73.9986,tags:["Chinese","$$$","Moody/cool","Dinner + speakeasy"],quote:"Coolest spot in the world + Peachy's speakeasy downstairs. Iykyk.",order:"Green tomato + cucumber salad · egg rolls · spicy chicken",resy:"https://resy.com/cities/nyc/chinese-tuxedo",ig:"https://www.instagram.com/p/CwQ64xDuDN8/"},
+  {name:"Ella Funt",slug:"ella_funt",emoji:"🐘",cat:"vibes",top:true,hood:"East Village",lat:40.7261,lng:-73.984,tags:["Italian","$$$","Sexy/electric","Dinner before going out"],quote:"Last night in the city. Best night in the city. Golden disco ball bathroom.",order:"Croquettes · ricotta spinach ravioli with lemon + egg yolk · sea urchin (trust)",resy:"https://resy.com/cities/nyc/ella-funt",ig:"https://www.instagram.com/p/Cv_L7PyuYwX/"},
+  {name:"Little Ways",slug:"little_ways",emoji:"🪩",cat:"vibes",hood:"SoHo",lat:40.7242,lng:-74.0024,tags:["American","$$$","Hidden/clubby","Dinner that turns into a party"],quote:"Behind a sliding door. Turns into a club at 10pm.",order:"The pasta · brussels sprouts · 'Spa Day' cocktail",resy:"https://resy.com/cities/nyc/little-ways",ig:"https://www.instagram.com/p/CtktA1OsErh/"},
+  {name:"Miss Lily's 7A",slug:"miss_lilys",emoji:"🎵",cat:"vibes",hood:"East Village",lat:40.7268,lng:-73.9828,tags:["Jamaican","$$","Loud/fun","Dinner + dancing"],quote:"Jamaican restaurant turned nightclub. DJ, disco lighting, great food.",order:"Jerk chicken · the jerk fries · mac and cheese · plantains",ig:"https://www.instagram.com/p/CvpmOfmObJF/"},
+  {name:"Yuca Bar",slug:"yuca_bar",emoji:"🪅",cat:"vibes",hood:"East Village",lat:40.727,lng:-73.9818,tags:["Latin","$$","Raging/fun","First night out energy"],quote:"Yuca was raging. Disco ball. Our first NYC dinner. So special.",order:"Shrimp tacos · salmon ceviche · the cocktails specifically",resy:"https://www.opentable.com/r/yuca-bar-and-restaurant-new-york",ig:"https://www.instagram.com/p/CstSUB3OkP_/"},
+  {name:"Indochine",slug:"indochine",emoji:"🌴",cat:"vibes",hood:"NoHo",lat:40.7276,lng:-73.9946,tags:["Vietnamese","$$$","Iconic/jungle","See and be seen"],quote:"NYFW shows here every year. Jungle vibes. Impossibly cool.",order:"Lychee martini · pomegranate spicy margarita · duck · fried spring rolls",resy:"https://resy.com/cities/nyc/indochine",ig:"https://www.instagram.com/p/Cgw81F2Od2x/"},
+  {name:"7th Street Burger",slug:"7th_street_burger",emoji:"🍔",cat:"vibes",hood:"East Village",lat:40.7267,lng:-73.9827,tags:["Burgers","$","No-frills","Late night smash burger"],quote:"The worse it looks, the better it tastes. This looks terrible. It's incredible.",order:"Classic smash burger + fries — $13",ig:"https://www.instagram.com/p/CvxGfOduyDw/"},
+  {name:"Automatic Slims",slug:"automatic_slims",emoji:"🎸",cat:"vibes",hood:"West Village",lat:40.7362,lng:-74.0081,tags:["Bar","$$","Divey/fun","Dancing + cheap drinks"],quote:"Tiny living room bar with a disco ball. Young crowd. Don't come too late.",order:"Margaritas during happy hour (5:30–8pm) · stay for the dancing",warn:"Gets packed late. Go before 10pm.",ig:"https://www.automaticslimsnyc.com/"},
+  {name:"Wilfie & Nell",slug:"wilfie_nell",emoji:"🍷",cat:"vibes",hood:"West Village",lat:40.733,lng:-74.0012,tags:["Wine bar","$$","Cozy/wooden","Catch-up drinks"],quote:"Cozy all-wooden wine bar. Feels intimate, lots of sit-down tables if you can snag one.",order:"Anything off the cocktail menu · snack on the bar bites",ig:"https://www.wilfieandnell.com/"},
+  {name:"Katana Kitten",slug:"katana_kitten",emoji:"🥃",cat:"vibes",top:true,hood:"West Village",lat:40.7319,lng:-74.0041,tags:["Cocktail bar","$$$","Dark/intimate","Date night drinks"],quote:"Japanese-American cocktail bar. 10-min wait, grabbed bar seats. The sour cherry whiskey cocktail was divine.",order:"Sour cherry whiskey cocktail · Toki highball · katsu sando",warn:"#42 on North America's 50 Best Bars.",ig:"https://www.instagram.com/katanakitten_nyc/"},
+  {name:"Pineapple Club",slug:"pineapple_club",emoji:"🍍",cat:"vibes",hood:"Midtown",lat:40.7542,lng:-73.9802,tags:["Asian-fusion","$$$","Upbeat/groups","Easy last-minute group spot"],quote:"Easy last-minute res for large groups. Average food, great energy.",order:"The crispy rice bowl · oysters · skip the tacos",resy:"https://resy.com/cities/nyc/pineapple-club",ig:"https://www.instagram.com/p/Cth4xPcOJkL/"},
+  {name:"Le Bernardin",slug:"le_bernardin",emoji:"⭐",cat:"finedining",top:true,hood:"Midtown",lat:40.7613,lng:-73.9832,tags:["Seafood","$$$$","White glove","Special occasion only"],quote:"They replaced my unused spoon 17 times. Absolutely, positively delightful.",order:"The tuna · truffle pasta · hazelnut chocolate dessert · let them bring the bread",resy:"https://www.opentable.com/r/le-bernardin-new-york",ig:"https://www.instagram.com/p/CtfAcm6uRiD/"},
+  {name:"Dante West Village",slug:"dante_wv",emoji:"🍸",cat:"finedining",top:true,hood:"West Village",lat:40.7338,lng:-74.0051,tags:["Italian/cocktails","$$$","Chic/lively","Martini + dinner"],quote:"Expensive but divine. The pea risotto was amazing. Heaters make outdoor seating great in spring.",order:"Pea risotto · the martini · $10 martini hour daily 3–5pm",resy:"https://resy.com/cities/nyc/dante-west-village",ig:"https://www.instagram.com/dantewestvillage/"},
+  {name:"Soothr",slug:"soothr",emoji:"🍜",cat:"thai",top:true,hood:"East Village",lat:40.7308,lng:-73.9871,tags:["Thai","$$$","Warm/cozy","Cold weather comfort meal"],quote:"Insane food, crazy wait times but we got in after 15 mins on a Friday at 7:15. Perfect cold weather meal.",order:"Khao soi · any cocktail — be warned, it's spicy",warn:"Michelin-starred. Go early.",resy:"https://www.opentable.com/r/soothr-new-york",ig:"https://www.instagram.com/soothr_nyc/"},
+  {name:"Joyface",slug:"joyface",emoji:"🕺",cat:"nightlife",hood:"East Village",lat:40.7269,lng:-73.9826,tags:["Bar/club","$$","Electric/exclusive","Girls night out"],quote:"Best bar in the East Village. Good luck getting in. Free entry + skip the line if you bring parents. If you make it in, you will not be disappointed.",order:"Just get in the door"},
+  {name:"Wiggle Room",slug:"wiggle_room",emoji:"💃",cat:"nightlife",hood:"East Village",lat:40.7252,lng:-73.9831,tags:["Bar/club","$$","Crowded/fun","Good DJ nights"],quote:"Very fun but can get soooo crowded. Not entirely worth the wait but can get lucky with good DJs.",order:"Get there before midnight"},
+];
+
+var markers=[];
+var map=L.map('map',{center:[40.728,-73.991],zoom:14});
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'&copy; OSM &copy; CARTO',subdomains:'abcd',maxZoom:19}).addTo(map);
+
+function buildPopup(s){
+  var imgs=PHOTOS[s.slug]||[];
+  var photoHtml='<div class="pu-photos">';
+  if(imgs.length){
+    imgs.forEach(function(p){
+      photoHtml+='<img class="pu-photo" src="'+p+'" loading="lazy" onerror="this.parentNode.removeChild(this)">';
+    });
+  } else {
+    photoHtml+='<div class="pu-no-photo">'+s.emoji+'</div>';
+  }
+  photoHtml+='</div>';
+  var tags=s.tags?'<div class="pu-101">'+s.tags.map(function(t){return'<span class="pu-tag">'+t+'</span>';}).join('')+ '</div>':''
+  var links='<div class="pu-links">';
+  if(s.resy) links+='<a class="pu-link res" href="'+s.resy+'" target="_blank">Reserve &#8594;</a>';
+  if(s.ig) links+='<a class="pu-link" href="'+s.ig+'" target="_blank">Instagram &#8594;</a>';
+  links+='</div>';
+  return photoHtml
+    +'<div class="pu">'
+    +'<div class="pu-top"><div class="pu-name">'+s.name+'</div>'+(s.top?'<div class="pu-star">TOP PICK</div>':'')+'</div>'
+    +'<div class="pu-hood">'+s.hood+'</div>'
+    +tags
+    +'<div class="pu-quote">&ldquo;'+s.quote+'&rdquo;</div>'
+    +'<div class="pu-order"><div class="pu-order-lbl">Order this</div><div class="pu-order-txt">'+s.order+'</div></div>'
+    +(s.warn?'<div class="pu-warn">&#9888; '+s.warn+'</div>':'')
+    +links+'</div>';
+}
+
+SPOTS.forEach(function(s){
+  var icon=L.divIcon({html:'<span class="ep">'+s.emoji+'</span>',className:'',iconSize:[32,32],iconAnchor:[16,16],popupAnchor:[0,-18]});
+  var m=L.marker([s.lat,s.lng],{icon:icon}).addTo(map).bindPopup(buildPopup(s),{maxWidth:295,className:''});
+  m._cat=s.cat;
+  markers.push(m);
+});
+
+document.querySelectorAll('.fp').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    var cat=this.getAttribute('data-cat');
+    document.querySelectorAll('.fp').forEach(function(b){b.classList.remove('active');});
+    this.classList.add('active');
+    markers.forEach(function(m){
+      var el=m.getElement(),pin=el&&el.querySelector('.ep');
+      if(pin)pin.classList.toggle('dim',cat!=='all'&&m._cat!==cat);
+    });
+  });
+});
+</script>
+</body>
+</html>
